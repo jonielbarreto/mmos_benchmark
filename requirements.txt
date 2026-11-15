@@ -1,0 +1,9 @@
+torch
+torchvision
+ultralytics
+sahi
+pycocotools
+torchmetrics
+opencv-python
+numpy
+matplotlib
