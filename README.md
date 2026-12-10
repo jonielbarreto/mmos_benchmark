@@ -20,9 +20,10 @@ mmos_benchmark/
 │   ├── fusion/                     # Gated cross-modal matching + the fusion itself
 │   └── evaluation/                  # Track-ID-linked ground truth + fair wide-only-vs-fused scoring
 ├── data/
-│   └── late_fusion/              # Small supporting data the late-fusion code depends on (not the dataset itself)
-│       ├── homography/             # The shipped homography matrix + the point correspondences that fit it
-│       └── ground_truth_correspondence/  # Manual wide<->thermal track-ID mapping tables (seq02)
+│   └── late_fusion/              # Small supporting data the late-fusion code depends on (not the full dataset)
+│       ├── homography/             # Shipped homography matrices + the point correspondences that fit them
+│       ├── ground_truth_correspondence/  # Manual wide<->thermal track-ID mapping tables (seq02)
+│       └── track_labels_preliminary/     # Preliminary (pre-CVAT-review) seq02 track-ID GT labels
 ├── requirements.txt
 └── README.md
 ```

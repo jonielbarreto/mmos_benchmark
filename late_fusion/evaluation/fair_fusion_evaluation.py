@@ -43,11 +43,15 @@ from geometry import WIDE_SIZE, THERMAL_SIZE  # noqa: E402
 # data/late_fusion/ground_truth_correspondence/README or the late_fusion/README).
 MAPPING_DIR = REPO_ROOT / "data" / "late_fusion" / "ground_truth_correspondence"
 
-# Manually-reviewed, track-ID-bearing per-frame YOLO labels (CVAT export) for
-# seq02 wide/thermal -- part of the full MMOS annotation set, not shipped in
-# this code repo. Point these at your own copy.
-NEW_WIDE_GT_DIR = Path(r"/path/to/wide-seq02/labels/train")
-NEW_THERMAL_GT_DIR = Path(r"/path/to/thermal-seq02/labels/train")
+# Track-ID-bearing per-frame YOLO labels for seq02 wide/thermal. This repo ships
+# a PRELIMINARY set (raw per-modality tracker output, not yet manually reviewed)
+# at data/late_fusion/track_labels_preliminary/{wide,thermal}/seq02/labels/ --
+# used below by default. The paper's reported numbers were produced from a
+# manually-reviewed/corrected version of this same data (via CVAT review of
+# evaluation/convert_seq02_tracks_to_cvat.py's export), which is NOT shipped --
+# point these at that copy instead if you have it.
+NEW_WIDE_GT_DIR = REPO_ROOT / "data" / "late_fusion" / "track_labels_preliminary" / "wide" / "seq02" / "labels"
+NEW_THERMAL_GT_DIR = REPO_ROOT / "data" / "late_fusion" / "track_labels_preliminary" / "thermal" / "seq02" / "labels"
 
 CONF = 0.5
 SHIFT = 1
