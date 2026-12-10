@@ -5,7 +5,8 @@ Benchmark comparing three object detectors — **YOLOv8s**, **RT-DETR-l**, and *
 [MMOS dataset](https://huggingface.co/datasets/AuSSys/MMOS), across its four sensing
 modalities (`screen`, `thermal`, `wide`, `zoom`). Includes two follow-up ablations: inference
 with SAHI (sliced inference) for small-object detection, and a squash-resize preprocessing
-comparison against Faster R-CNN's plain-resize pipeline.
+comparison against Faster R-CNN's plain-resize pipeline; and a geometric late-fusion
+experiment combining the independently-trained wide and thermal detectors.
 
 ---
 
@@ -13,6 +14,23 @@ comparison against Faster R-CNN's plain-resize pipeline.
 
 ```text
 mmos_benchmark/
+├── detector_benchmark/          # Single-modality training/evaluation (see its own section below)
+├── late_fusion/                 # Geometric (decision-level) wide+thermal fusion -- see late_fusion/README.md
+│   ├── alignment/                 # Wide<->Thermal point collection + homography fitting
+│   ├── fusion/                     # Gated cross-modal matching + the fusion itself
+│   └── evaluation/                  # Track-ID-linked ground truth + fair wide-only-vs-fused scoring
+├── data/
+│   └── late_fusion/              # Small supporting data the late-fusion code depends on (not the dataset itself)
+│       ├── homography/             # The shipped homography matrix + the point correspondences that fit it
+│       └── ground_truth_correspondence/  # Manual wide<->thermal track-ID mapping tables (seq02)
+├── requirements.txt
+└── README.md
+```
+
+### `detector_benchmark/`
+
+```text
+detector_benchmark/
 ├── bench_config.py             # Shared paths, hyperparameters and class/modality definitions
 ├── ultralytics_common.py       # Shared train/evaluate flow for the two Ultralytics models (YOLOv8s, RT-DETR-l)
 ├── yolo_test.py                 # YOLOv8s training + evaluation, one run per modality
@@ -25,24 +43,27 @@ mmos_benchmark/
 ├── squash_resize_experiment.py     # Re-trains/evaluates YOLOv8s + RT-DETR-l with Faster R-CNN's plain-resize preprocessing
 ├── sahi_eval.py                     # Evaluates an already-trained YOLOv8s/wide model under SAHI sliced inference
 ├── yolo_inference.py                 # Standalone YOLO inference + COCO-eval helper for a single modality
-├── visualize_detections.py            # Side-by-side ground-truth vs. detections plot for one test image
-└── requirements.txt
+└── visualize_detections.py            # Side-by-side ground-truth vs. detections plot for one test image
 ```
 
 ---
 
 ## Method
 
-Every script reads its hyperparameters from `bench_config.py` (image size, epochs, batch size,
-early-stopping patience, confidence thresholds, IoU threshold, seed) so the three frameworks are
-trained and scored under matched conditions wherever a parameter is externally comparable.
-Where it isn't (optimizer, LR schedule, augmentation — each framework has its own training
-recipe), that's called out in the corresponding script's docstring.
+Every script in `detector_benchmark/` reads its hyperparameters from `bench_config.py` (image
+size, epochs, batch size, early-stopping patience, confidence thresholds, IoU threshold, seed) so
+the three frameworks are trained and scored under matched conditions wherever a parameter is
+externally comparable. Where it isn't (optimizer, LR schedule, augmentation — each framework has
+its own training recipe), that's called out in the corresponding script's docstring.
 
 Evaluation (`bench_eval.py`) uses torchmetrics' COCO-style `MeanAveragePrecision` for mAP /
 mAP50 and COCO's small/medium/large size breakdown, plus a fixed-threshold greedy IoU-matching
 pass (`PR_CONF_THRESHOLD`, `PR_IOU_THRESHOLD` in `bench_config.py`) for single-number
 precision/recall, computed identically across all three models.
+
+The late-fusion experiment (`late_fusion/`) builds on the `wide` and `thermal` RT-DETR-l results
+from the step above; see [`late_fusion/README.md`](late_fusion/README.md) for its own pipeline,
+methodology notes, and data requirements.
 
 ## Installation
 
@@ -52,9 +73,9 @@ pip install -r requirements.txt
 
 ## Usage
 
-Point `BENCHMARK_ROOT` in `bench_config.py` at your local copy of the
+Point `BENCHMARK_ROOT` in `detector_benchmark/bench_config.py` at your local copy of the
 [MMOS dataset](https://huggingface.co/datasets/AuSSys/MMOS) (YOLO-format, one `data.yaml` per
-modality), then:
+modality), then, from `detector_benchmark/`:
 
 ```bash
 # Sanity-check the whole pipeline end to end (1 epoch per run)
@@ -77,6 +98,8 @@ python visualize_detections.py --model yolov8s --modality wide --image seq02_000
 
 Results are written to `benchmark_results/<modality>/<run_name>/{detections.json,metrics.txt}`,
 with a combined `benchmark_results/summary.txt` after a full `run_benchmark.py` sweep.
+
+For the late-fusion experiment, see [`late_fusion/README.md`](late_fusion/README.md).
 
 > **Note:** the dataset, trained weights, and generated `benchmark_results/` are not included in
 > this repository. See the [MMOS dataset card](https://huggingface.co/datasets/AuSSys/MMOS) for

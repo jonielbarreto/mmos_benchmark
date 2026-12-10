@@ -1,0 +1,487 @@
+<title>RGB-Thermal Correspondence Picker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: sticky header (progress + nav) above a two-pane image stage that
+   stacks on narrow screens; thermal-inspired palette (deep navy + amber) */
+:root {
+  --bg: #0b1420;
+  --panel: #121f30;
+  --panel-2: #0e1826;
+  --fg: #eef3f8;
+  --fg-dim: #9fb0c3;
+  --border: #243449;
+  --accent: #ff9340;
+  --accent-dim: #c96a22;
+  --wide: #4fd1c5;
+  --thermal: #ff9340;
+  --ok: #4fd18a;
+  --warn: #ffcc4d;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --panel-2: #eef1f5;
+    --fg: #0f1823;
+    --fg-dim: #566374;
+    --border: #d7dee6;
+    --accent: #d9631a;
+    --accent-dim: #b8540f;
+    --wide: #0f9c8f;
+    --thermal: #d9631a;
+    --ok: #198754;
+    --warn: #a86a00;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f4f6f9; --panel: #ffffff; --panel-2: #eef1f5; --fg: #0f1823; --fg-dim: #566374;
+  --border: #d7dee6; --accent: #d9631a; --accent-dim: #b8540f; --wide: #0f9c8f; --thermal: #d9631a;
+  --ok: #198754; --warn: #a86a00; color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 24px;
+}
+h1, h2, .display { font-family: "Space Grotesk", Inter, system-ui, sans-serif; }
+::selection { background: var(--accent); color: #0b1420; }
+
+header {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--bg);
+  padding-top: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin: 0 -16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 1.15rem; margin: 0; font-weight: 600; letter-spacing: 0.01em; }
+.subtitle { font-size: 0.78rem; color: var(--fg-dim); margin: 2px 0 0; }
+
+.progress-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 0.82rem; color: var(--fg-dim); }
+.progress-bar { flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--ok); transition: width 0.2s ease; }
+.progress-count { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg); font-weight: 600; }
+
+.nav-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+button {
+  font: inherit; font-size: 0.82rem; font-weight: 600;
+  border: 1px solid var(--border); background: var(--panel); color: var(--fg);
+  border-radius: 7px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); color: #180d04; border-color: var(--accent); }
+button.ghost { background: transparent; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.done { background: var(--ok); color: #06210f; border-color: var(--ok); }
+
+select {
+  font: inherit; font-size: 0.82rem; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; max-width: 220px;
+}
+
+main { padding-top: 16px; }
+
+.status {
+  font-size: 0.85rem; padding: 10px 12px; border-radius: 8px; background: var(--panel-2);
+  border: 1px solid var(--border); margin-bottom: 14px; min-height: 1.2em;
+}
+.status b { color: var(--accent); }
+
+.stage { display: flex; gap: 16px; flex-wrap: wrap; }
+.pane { flex: 1 1 320px; min-width: 0; }
+.pane h2 {
+  font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 6px;
+  display: flex; align-items: center; gap: 6px;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot.wide { background: var(--wide); }
+.dot.thermal { background: var(--thermal); }
+canvas {
+  display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel-2); cursor: crosshair; max-width: 100%;
+}
+
+.controls-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+.hint { font-size: 0.76rem; color: var(--fg-dim); margin-top: 10px; line-height: 1.5; }
+.hint code { background: var(--panel-2); border-radius: 4px; padding: 1px 5px; font-size: 0.74rem; }
+
+.frame-badge {
+  font-variant-numeric: tabular-nums; font-size: 0.78rem; color: var(--fg-dim);
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel-2);
+}
+</style>
+
+<header>
+  <div class="title-row">
+    <h1>RGB&ndash;Thermal Correspondence Picker</h1>
+    <span class="frame-badge" id="frameBadge">&mdash;</span>
+  </div>
+  <p class="subtitle">Click a point on WIDE, then the matching point on THERMAL. Repeat for as many shared features as you can find per frame.</p>
+  <div class="progress-row">
+    <span>frames done</span>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <span class="progress-count" id="progressCount">0 / 0</span>
+    <span class="progress-count" id="pointCount">0 pts</span>
+  </div>
+  <div class="nav-row">
+    <button id="prevBtn" class="ghost">&larr; Prev</button>
+    <select id="frameSelect"></select>
+    <button id="nextBtn" class="ghost">Next &rarr;</button>
+    <button id="doneBtn">Mark done</button>
+    <button id="undoBtn" class="ghost">Undo point</button>
+    <button id="clearBtn" class="ghost">Clear frame</button>
+    <button id="downloadBtn" class="ghost">Download backup</button>
+  </div>
+</header>
+
+<main>
+  <div class="status" id="statusLine">Loading saved progress&hellip;</div>
+
+  <div class="stage">
+    <div class="pane">
+      <h2><span class="dot wide"></span>Wide (click first)</h2>
+      <canvas id="wideCanvas"></canvas>
+    </div>
+    <div class="pane">
+      <h2><span class="dot thermal"></span>Thermal (click matching point)</h2>
+      <canvas id="thermalCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="hint">
+    Points are stored in each image's own native pixel coordinates, same schema as
+    <code>collect_points.py</code> (<code>points_wide</code> / <code>points_thermal</code>). Saved automatically to this
+    artifact after every click, undo or clear &mdash; safe to close and resume later. <code>Download backup</code> saves a JSON
+    copy to your device as insurance.
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- frame manifest: filled in with real asset URLs after upload ----
+  var FRAMES = [
+    {"stem": "seq02_0000006", "wideUrl": "/_blob/e279ab72af1962e66f84c695709bdbbc", "thermalUrl": "/_blob/d1c01054479595e628a9c6e5ad4ce95e"},
+    {"stem": "seq02_0000404", "wideUrl": "/_blob/08c349bd727c935daf13bd5f37dd77bb", "thermalUrl": "/_blob/cb511a4edfffba6b0580ce6878abb111"},
+    {"stem": "seq02_0000623", "wideUrl": "/_blob/f6f0042976c81f503f62b4fc6693074d", "thermalUrl": "/_blob/a028e909fb31a1a6faedbaf5dead2010"},
+    {"stem": "seq02_0001136", "wideUrl": "/_blob/80128240be305721ea3f37bafb3bd6bf", "thermalUrl": "/_blob/dbb35b363fee99785ba8ed5d5b0bdf8b"},
+    {"stem": "seq02_0001402", "wideUrl": "/_blob/6db55166f8cff94ca802acae8fac5413", "thermalUrl": "/_blob/7213a7ec5079195ded2de03a40e7e40a"},
+    {"stem": "seq02_0001404", "wideUrl": "/_blob/7ace67b6c8b3956cfbc1f0af399c5955", "thermalUrl": "/_blob/2f1cb1d7611d5b07dc485dfe4141d020"},
+    {"stem": "seq02_0001409", "wideUrl": "/_blob/4e76974478ac78c368d87a0f8a78c7b4", "thermalUrl": "/_blob/0d8125e1ed6cbeadebb76c86872b70dc"},
+    {"stem": "seq02_0001419", "wideUrl": "/_blob/3bbb866eadb27c4d02e846f46ce6b92a", "thermalUrl": "/_blob/2f4411dd324f2ef87c0f96a0b1e4d7d6"},
+    {"stem": "seq02_0001549", "wideUrl": "/_blob/1f4e9ff6600e5bafe33fce9eeb92310b", "thermalUrl": "/_blob/14df15ccc574161d072d933b20bdae00"},
+    {"stem": "seq02_0001558", "wideUrl": "/_blob/08fd21d88b4fa29624ca10238d7fbcfc", "thermalUrl": "/_blob/af71b44332898fac6a5051314646876a"},
+    {"stem": "seq02_0001619", "wideUrl": "/_blob/9776ed259471d3e4ed010187e1f4addb", "thermalUrl": "/_blob/375bedc4ce7756ce43948d44460a69d4"},
+    {"stem": "seq02_0002177", "wideUrl": "/_blob/153c2ee782c014966f3d180d83a7bfec", "thermalUrl": "/_blob/cb28e38a498ef2dae05790803007f185"},
+    {"stem": "seq02_0002776", "wideUrl": "/_blob/3da71654b51df259906a8f3009d55ea4", "thermalUrl": "/_blob/0ad73b9e92f2205b474c9a077153edd0"},
+    {"stem": "seq02_0002942", "wideUrl": "/_blob/d684ad736c212d85b7ef0cdaaec428a6", "thermalUrl": "/_blob/9de61a74881092974916e100399c39ea"}
+  ];
+
+  var state = {
+    idx: 0,
+    data: {}, // stem -> {points_wide, points_thermal, done}
+    pendingWide: null,
+    dbReady: false,
+    db: null,
+    saving: {} // stem -> promise chain tail
+  };
+
+  FRAMES.forEach(function (f) {
+    state.data[f.stem] = { points_wide: [], points_thermal: [], done: false };
+  });
+
+  var el = {
+    frameBadge: document.getElementById("frameBadge"),
+    progressFill: document.getElementById("progressFill"),
+    progressCount: document.getElementById("progressCount"),
+    pointCount: document.getElementById("pointCount"),
+    prevBtn: document.getElementById("prevBtn"),
+    nextBtn: document.getElementById("nextBtn"),
+    frameSelect: document.getElementById("frameSelect"),
+    doneBtn: document.getElementById("doneBtn"),
+    undoBtn: document.getElementById("undoBtn"),
+    clearBtn: document.getElementById("clearBtn"),
+    downloadBtn: document.getElementById("downloadBtn"),
+    statusLine: document.getElementById("statusLine"),
+    wideCanvas: document.getElementById("wideCanvas"),
+    thermalCanvas: document.getElementById("thermalCanvas")
+  };
+
+  var wideCtx = el.wideCanvas.getContext("2d");
+  var thermalCtx = el.thermalCanvas.getContext("2d");
+  var wideImg = new Image();
+  var thermalImg = new Image();
+  var wideGeom = null; // {dispW, dispH, naturalW, naturalH}
+  var thermalGeom = null;
+  var imagesLoadedFor = -1;
+
+  function colorFor(i) {
+    var hue = (i * 61) % 360;
+    return "hsl(" + hue + "deg 85% 60%)";
+  }
+
+  // ---- frame select options ----
+  FRAMES.forEach(function (f, i) {
+    var opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = f.stem;
+    el.frameSelect.appendChild(opt);
+  });
+
+  function currentFrame() { return FRAMES[state.idx]; }
+  function currentData() { return state.data[currentFrame().stem]; }
+
+  function fitDims(naturalW, naturalH, targetW) {
+    var scale = targetW / naturalW;
+    return { dispW: targetW, dispH: Math.round(naturalH * scale), scale: scale };
+  }
+
+  function drawMarkers(ctx, geom, pts, pendingPt) {
+    ctx.save();
+    pts.forEach(function (p, i) {
+      var x = p[0] * geom.scale, y = p[1] * geom.scale;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = colorFor(i);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.stroke();
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(String(i), x + 7, y - 6);
+      ctx.fillText(String(i), x + 7, y - 6);
+    });
+    if (pendingPt) {
+      var x = pendingPt[0] * geom.scale, y = pendingPt[1] * geom.scale;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ffcc4d";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffcc4d";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function redrawWide() {
+    if (!wideGeom) return;
+    wideCtx.clearRect(0, 0, el.wideCanvas.width, el.wideCanvas.height);
+    wideCtx.drawImage(wideImg, 0, 0, wideGeom.dispW, wideGeom.dispH);
+    drawMarkers(wideCtx, wideGeom, currentData().points_wide, state.pendingWide);
+  }
+
+  function redrawThermal() {
+    if (!thermalGeom) return;
+    thermalCtx.clearRect(0, 0, el.thermalCanvas.width, el.thermalCanvas.height);
+    thermalCtx.drawImage(thermalImg, 0, 0, thermalGeom.dispW, thermalGeom.dispH);
+    drawMarkers(thermalCtx, thermalGeom, currentData().points_thermal, null);
+  }
+
+  function updateHeader() {
+    var f = currentFrame();
+    el.frameBadge.textContent = (state.idx + 1) + " / " + FRAMES.length + "  ·  " + f.stem;
+    el.frameSelect.value = state.idx;
+
+    var nDone = FRAMES.filter(function (fr) { return state.data[fr.stem].done; }).length;
+    el.progressFill.style.width = (100 * nDone / FRAMES.length) + "%";
+    el.progressCount.textContent = nDone + " / " + FRAMES.length;
+
+    var totalPts = FRAMES.reduce(function (acc, fr) { return acc + state.data[fr.stem].points_wide.length; }, 0);
+    el.pointCount.textContent = totalPts + " pts total";
+
+    var d = currentData();
+    el.doneBtn.textContent = d.done ? "✓ Done" : "Mark done";
+    el.doneBtn.className = d.done ? "done" : "";
+    el.prevBtn.disabled = state.idx === 0;
+    el.nextBtn.disabled = state.idx === FRAMES.length - 1;
+
+    if (state.pendingWide) {
+      el.statusLine.innerHTML = "<b>" + d.points_wide.length + " pair(s)</b> on this frame &mdash; now click the matching point in THERMAL.";
+    } else {
+      el.statusLine.innerHTML = "<b>" + d.points_wide.length + " pair(s)</b> on this frame. Click a point in WIDE to add another, or move to the next frame.";
+    }
+  }
+
+  function loadImagesForCurrentFrame() {
+    var f = currentFrame();
+    if (imagesLoadedFor === state.idx) { redrawWide(); redrawThermal(); updateHeader(); return; }
+    wideGeom = null; thermalGeom = null;
+    var pending = 2;
+    function done() {
+      pending--;
+      if (pending === 0) {
+        imagesLoadedFor = state.idx;
+        redrawWide(); redrawThermal(); updateHeader();
+      }
+    }
+    wideImg.onload = function () {
+      var targetW = Math.min(640, wideImg.naturalWidth);
+      wideGeom = fitDims(wideImg.naturalWidth, wideImg.naturalHeight, targetW);
+      el.wideCanvas.width = wideGeom.dispW; el.wideCanvas.height = wideGeom.dispH;
+      done();
+    };
+    thermalImg.onload = function () {
+      var targetW = Math.min(480, thermalImg.naturalWidth);
+      thermalGeom = fitDims(thermalImg.naturalWidth, thermalImg.naturalHeight, targetW);
+      el.thermalCanvas.width = thermalGeom.dispW; el.thermalCanvas.height = thermalGeom.dispH;
+      done();
+    };
+    wideImg.src = f.wideUrl;
+    thermalImg.src = f.thermalUrl;
+    updateHeader();
+  }
+
+  function canvasToNatural(evt, canvas, geom) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = (evt.clientX - rect.left) * (canvas.width / rect.width);
+    var cy = (evt.clientY - rect.top) * (canvas.height / rect.height);
+    return [cx / geom.scale, cy / geom.scale];
+  }
+
+  // ---- persistence ----
+  function queueSave(stem) {
+    var prev = state.saving[stem] || Promise.resolve();
+    state.saving[stem] = prev.then(function () {
+      if (!state.db) return;
+      var d = state.data[stem];
+      return state.db.collection("frames").doc(stem).set({
+        stem: stem,
+        points_wide: d.points_wide,
+        points_thermal: d.points_thermal,
+        done: d.done
+      }).catch(function (e) {
+        el.statusLine.innerHTML = "<b>Save failed</b> (" + (e && e.code || "unknown") + ") &mdash; your points are still here on screen; try again or use Download backup.";
+      });
+    });
+  }
+
+  function mutateCurrentAndSave() {
+    queueSave(currentFrame().stem);
+    redrawWide(); redrawThermal(); updateHeader();
+  }
+
+  // ---- interactions ----
+  el.wideCanvas.addEventListener("click", function (evt) {
+    if (!wideGeom) return;
+    if (state.pendingWide) return; // already waiting on a thermal click
+    state.pendingWide = canvasToNatural(evt, el.wideCanvas, wideGeom);
+    redrawWide(); updateHeader();
+  });
+
+  el.thermalCanvas.addEventListener("click", function (evt) {
+    if (!thermalGeom) return;
+    if (!state.pendingWide) {
+      el.statusLine.textContent = "Click a point in WIDE first.";
+      return;
+    }
+    var pt = canvasToNatural(evt, el.thermalCanvas, thermalGeom);
+    var d = currentData();
+    d.points_wide.push(state.pendingWide);
+    d.points_thermal.push(pt);
+    state.pendingWide = null;
+    mutateCurrentAndSave();
+  });
+
+  el.undoBtn.addEventListener("click", function () {
+    if (state.pendingWide) { state.pendingWide = null; redrawWide(); updateHeader(); return; }
+    var d = currentData();
+    if (d.points_wide.length) {
+      d.points_wide.pop(); d.points_thermal.pop();
+      mutateCurrentAndSave();
+    }
+  });
+
+  el.clearBtn.addEventListener("click", function () {
+    var d = currentData();
+    d.points_wide = []; d.points_thermal = []; state.pendingWide = null;
+    mutateCurrentAndSave();
+  });
+
+  el.doneBtn.addEventListener("click", function () {
+    var d = currentData();
+    d.done = !d.done;
+    mutateCurrentAndSave();
+  });
+
+  function goTo(i) {
+    if (i < 0 || i >= FRAMES.length) return;
+    state.idx = i;
+    state.pendingWide = null;
+    loadImagesForCurrentFrame();
+  }
+
+  el.prevBtn.addEventListener("click", function () { goTo(state.idx - 1); });
+  el.nextBtn.addEventListener("click", function () { goTo(state.idx + 1); });
+  el.frameSelect.addEventListener("change", function () { goTo(parseInt(el.frameSelect.value, 10)); });
+
+  el.downloadBtn.addEventListener("click", function () {
+    var out = FRAMES.map(function (f) {
+      var d = state.data[f.stem];
+      return { stem: f.stem, points_wide: d.points_wide, points_thermal: d.points_thermal, done: d.done };
+    });
+    var blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    claude.use("downloads").then(function (dl) {
+      if (!dl) { el.statusLine.textContent = "Downloads aren't available in this view."; return; }
+      blob.arrayBuffer().then(function (buf) {
+        dl.save({ filename: "homography_points_seq02.json", data: buf }).catch(function () {});
+      });
+    });
+  });
+
+  // ---- boot ----
+  function boot() {
+    loadImagesForCurrentFrame();
+    if (!window.claude || !window.claude.use) {
+      el.statusLine.textContent = "This view can't save progress (no db capability) — use Download backup often.";
+      return;
+    }
+    window.claude.use("db").then(function (db) {
+      if (!db) {
+        el.statusLine.textContent = "Signed-out view: progress won't be saved here — use Download backup.";
+        return;
+      }
+      state.db = db;
+      return db.collection("frames").get();
+    }).then(function (snap) {
+      if (!snap) return;
+      snap.docs.forEach(function (doc) {
+        var data = doc.data();
+        if (data && state.data[doc.id]) {
+          state.data[doc.id] = {
+            points_wide: data.points_wide || [],
+            points_thermal: data.points_thermal || [],
+            done: !!data.done
+          };
+        }
+      });
+      state.dbReady = true;
+      redrawWide(); redrawThermal(); updateHeader();
+    }).catch(function (e) {
+      el.statusLine.innerHTML = "<b>Couldn't load saved progress</b> (" + (e && e.code || "unknown") + "). Starting fresh — earlier points may still be in the store.";
+    });
+  }
+
+  boot();
+})();
+</script>
